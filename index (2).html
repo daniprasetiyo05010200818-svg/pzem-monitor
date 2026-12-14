@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>PZEM Energy Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111c2e;
+      --panel-2: #17243a;
+      --line: #26364e;
+      --text: #e8eef8;
+      --muted: #93a4ba;
+      --accent: #42c4a1;
+      --accent-2: #55a7ff;
+      --danger: #ff7272;
+      --warning: #f4c66a;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 10% 0%, #172b46 0, var(--bg) 43%);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      min-height: 100vh;
+    }
+    .wrap { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 42px; }
+    header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:22px; }
+    .eyebrow { color:var(--accent); font-size:11px; letter-spacing:.16em; font-weight:800; text-transform:uppercase; }
+    h1 { font-size:clamp(25px,4vw,36px); line-height:1.1; margin:8px 0 7px; letter-spacing:-.04em; }
+    .sub { color:var(--muted); font-size:13px; line-height:1.55; }
+    .status { display:flex; align-items:center; gap:9px; border:1px solid var(--line); border-radius:999px; padding:9px 13px; background:rgba(17,28,46,.8); white-space:nowrap; font-size:12px; color:var(--muted); }
+    .dot { width:8px; height:8px; border-radius:50%; background:#64748b; box-shadow:0 0 0 4px rgba(100,116,139,.12); }
+    .dot.online { background:var(--accent); box-shadow:0 0 0 4px rgba(66,196,161,.13); }
+    .dot.error { background:var(--danger); box-shadow:0 0 0 4px rgba(255,114,114,.13); }
+    .panel { background:linear-gradient(145deg, rgba(20,33,53,.97), rgba(14,24,41,.97)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 12px 30px rgba(0,0,0,.16); }
+    .setup { padding:17px; margin-bottom:18px; }
+    .setup-head { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:13px; }
+    h2 { margin:0; font-size:15px; letter-spacing:-.01em; }
+    .hint { color:var(--muted); font-size:11px; }
+    .form-grid { display:grid; grid-template-columns: 1fr 1.4fr auto; gap:10px; align-items:end; }
+    label { display:block; color:var(--muted); font-size:11px; margin:0 0 7px; }
+    input { width:100%; min-width:0; border:1px solid var(--line); border-radius:11px; background:#0b1525; color:var(--text); padding:12px 13px; outline:none; font-size:13px; }
+    input:focus { border-color:var(--accent-2); box-shadow:0 0 0 3px rgba(85,167,255,.12); }
+    button { cursor:pointer; border:1px solid var(--line); color:var(--text); background:var(--panel-2); border-radius:11px; padding:11px 14px; font-weight:700; font-size:12px; transition:.15s ease; }
+    button:hover { border-color:#52708f; transform:translateY(-1px); }
+    button.primary { background:var(--accent); color:#06241c; border-color:var(--accent); }
+    button:disabled { opacity:.55; cursor:wait; transform:none; }
+    .privacy { color:var(--muted); font-size:11px; margin:11px 0 0; line-height:1.5; }
+    .notice { display:none; padding:11px 13px; border-radius:11px; margin-top:12px; font-size:12px; line-height:1.5; }
+    .notice.show { display:block; }
+    .notice.info { color:#b9d9ff; background:rgba(85,167,255,.1); border:1px solid rgba(85,167,255,.22); }
+    .notice.error { color:#ffc0c0; background:rgba(255,114,114,.09); border:1px solid rgba(255,114,114,.22); }
+    .notice.ok { color:#aaf0d9; background:rgba(66,196,161,.09); border:1px solid rgba(66,196,161,.22); }
+    .section-title { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:23px 2px 12px; }
+    .section-title p { color:var(--muted); margin:5px 0 0; font-size:11px; }
+    .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    .metric { padding:17px; min-height:124px; position:relative; overflow:hidden; }
+    .metric:after { content:""; position:absolute; width:90px; height:90px; border-radius:50%; right:-34px; bottom:-48px; background:rgba(85,167,255,.07); }
+    .metric-top { color:var(--muted); font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .metric-icon { color:var(--accent-2); font-size:17px; }
+    .metric-value { font-size:clamp(25px,4vw,34px); font-weight:800; letter-spacing:-.045em; margin:13px 0 2px; font-variant-numeric:tabular-nums; }
+    .metric-unit { color:var(--muted); font-size:11px; }
+    .chart-panel { padding:17px; margin-top:18px; }
+    .chart-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
+    .select-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    select { border:1px solid var(--line); border-radius:10px; background:#0b1525; color:var(--text); padding:10px 12px; font-size:12px; outline:none; }
+    .periods { display:flex; gap:6px; flex-wrap:wrap; }
+    .periods button { padding:9px 12px; color:var(--muted); }
+    .periods button.active { background:rgba(66,196,161,.14); border-color:rgba(66,196,161,.55); color:#aaf0d9; }
+    .chart-area { position:relative; height:320px; }
+    .chart-foot { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:10px; margin-top:8px; flex-wrap:wrap; }
+    .bottom-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; margin-top:18px; }
+    .info-card { padding:17px; }
+    .info-list { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-top:15px; }
+    .info-label { color:var(--muted); font-size:11px; }
+    .info-value { margin-top:5px; font-size:14px; font-weight:700; }
+    .empty { color:var(--muted); display:flex; align-items:center; justify-content:center; height:100%; text-align:center; font-size:13px; padding:20px; }
+    footer { color:#71839a; text-align:center; font-size:10px; line-height:1.6; margin-top:22px; }
+    @media (max-width:760px) {
+      .wrap { width:min(100% - 22px, 600px); padding-top:20px; }
+      header { flex-direction:column; }
+      .form-grid { grid-template-columns:1fr; }
+      .form-grid button { width:100%; }
+      .cards { grid-template-columns:repeat(2,1fr); gap:9px; }
+      .metric { padding:14px; min-height:112px; }
+      .chart-area { height:270px; }
+      .bottom-grid { grid-template-columns:1fr; }
+      .section-title { align-items:flex-start; flex-direction:column; }
+      .status { align-self:flex-start; }
+    }
+    @media (max-width:370px) { .cards { grid-template-columns:1fr 1fr; } .metric-value { font-size:23px; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">IoT · Energy Monitoring</div>
+        <h1>PZEM Energy Monitor</h1>
+        <div class="sub">Dashboard pemantauan listrik berbasis ESP32, PZEM-004T, dan ThingSpeak Cloud.</div>
+      </div>
+      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Belum terhubung</span></div>
+    </header>
+
+    <section class="panel setup">
+      <div class="setup-head">
+        <h2>Koneksi ThingSpeak</h2>
+        <span class="hint">Konfigurasi perangkat</span>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="channelId">Channel ID</label>
+          <input id="channelId" inputmode="numeric" value="3619217" placeholder="Contoh: 1234567">
+        </div>
+        <div>
+          <label for="readKey">Read API Key (kosongkan jika Channel Public)</label>
+          <input id="readKey" type="password" autocomplete="off" placeholder="Masukkan Read API Key, bukan Write API Key">
+        </div>
+        <button class="primary" id="connectBtn">Hubungkan</button>
+      </div>
+      <p class="privacy">Read API Key hanya dipakai di sesi halaman ini dan tidak disimpan di file. Jangan bagikan key atau publikasikan screenshot yang menampilkannya. Untuk Channel Private, gunakan Read API Key. <a href="https://www.mathworks.com/help/thingspeak/readdata.html" target="_blank" rel="noopener" style="color:#8fc5ff">Dokumentasi API</a>.</p>
+      <div class="notice" id="notice"></div>
+    </section>
+
+    <div class="section-title">
+      <div><h2>Pengukuran terkini</h2><p>Nilai terbaru dari Channel ThingSpeak</p></div>
+      <div class="hint" id="updatedAt">Belum ada data</div>
+    </div>
+
+    <section class="cards" aria-label="Nilai sensor">
+      <article class="panel metric"><div class="metric-top"><span>Tegangan</span><span class="metric-icon">ϟ</span></div><div class="metric-value" id="voltage">--</div><div class="metric-unit">Volt (V)</div></article>
+      <article class="panel metric"><div class="metric-top"><span>Arus</span><span class="metric-icon">↗</span></div><div class="metric-value" id="current">--</div><div class="metric-unit">Ampere (A)</div></article>
+      <article class="panel metric"><div class="metric-top"><span>Daya aktif</span><span class="metric-icon">▰</span></div><div class="metric-value" id="power">--</div><div class="metric-unit">Watt (W)</div></article>
+      <article class="panel metric"><div class="metric-top"><span>Energi</span><span class="metric-icon">▤</span></div><div class="metric-value" id="energy">--</div><div class="metric-unit">Kilowatt-hour (kWh)</div></article>
+      <article class="panel metric"><div class="metric-top"><span>Frekuensi</span><span class="metric-icon">∿</span></div><div class="metric-value" id="frequency">--</div><div class="metric-unit">Hertz (Hz)</div></article>
+      <article class="panel metric"><div class="metric-top"><span>Power factor</span><span class="metric-icon">φ</span></div><div class="metric-value" id="pf">--</div><div class="metric-unit">Cos φ</div></article>
+    </section>
+
+    <section class="panel chart-panel">
+      <div class="chart-toolbar">
+        <div>
+          <h2>Grafik histori</h2>
+          <div class="hint" id="chartSubtitle" style="margin-top:5px">Pilih parameter dan periode data</div>
+        </div>
+        <div class="select-row">
+          <label for="fieldSelect" style="margin:0">Parameter</label>
+          <select id="fieldSelect">
+            <option value="field1">Tegangan (V)</option>
+            <option value="field2">Arus (A)</option>
+            <option value="field3">Daya (W)</option>
+            <option value="field4">Energi (kWh)</option>
+            <option value="field5">Frekuensi (Hz)</option>
+            <option value="field6">Power factor</option>
+          </select>
+        </div>
+      </div>
+      <div class="periods" id="periodButtons">
+        <button data-period="live" class="active">Terkini</button>
+        <button data-period="24h">24 Jam</button>
+        <button data-period="today">Hari Ini</button>
+        <button data-period="week">1 Minggu</button>
+        <button data-period="month">1 Bulan</button>
+      </div>
+      <div class="chart-area" style="margin-top:14px"><canvas id="historyChart"></canvas><div class="empty" id="chartEmpty">Hubungkan ke ThingSpeak untuk menampilkan grafik.</div></div>
+      <div class="chart-foot"><span id="pointCount">0 titik data</span><span>Waktu ditampilkan dalam WIB (Asia/Jakarta)</span></div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="panel info-card">
+        <h2>Informasi pembacaan</h2>
+        <div class="info-list">
+          <div><div class="info-label">Waktu data terakhir</div><div class="info-value" id="lastTimestamp">--</div></div>
+          <div><div class="info-label">Entry ID</div><div class="info-value" id="entryId">--</div></div>
+          <div><div class="info-label">Interval kirim ESP32</div><div class="info-value">20 detik</div></div>
+          <div><div class="info-label">Penyimpanan</div><div class="info-value">ThingSpeak Cloud</div></div>
+        </div>
+      </div>
+      <div class="panel info-card">
+        <h2>Catatan sistem</h2>
+        <p class="sub" style="margin:12px 0 0">Dashboard membaca data dari ThingSpeak. ESP32 tetap menjadi perangkat pengirim, sedangkan histori disimpan di Channel cloud. Dashboard harus dibuka melalui internet.</p>
+      </div>
+    </section>
+
+    <footer>ESP32 + PZEM-004T v3.0 · ThingSpeak REST API · Dashboard versi awal<br>Website ini hanya membaca data; tidak mengendalikan instalasi listrik.</footer>
+  </main>
+
+  <script>
+    const API_BASE = 'https://api.thingspeak.com/channels/';
+    const TIME_ZONE = 'Asia/Jakarta';
+    const REFRESH_MS = 20000;
+    const $ = (id) => document.getElementById(id);
+    let channelId = '';
+    let readKey = '';
+    let selectedPeriod = 'live';
+    let chart = null;
+    let latestTimer = null;
+    let historyTimer = null;
+    let isConnected = false;
+
+    const fields = {
+      field1: { label: 'Tegangan', unit: 'V', digits: 1 },
+      field2: { label: 'Arus', unit: 'A', digits: 3 },
+      field3: { label: 'Daya aktif', unit: 'W', digits: 1 },
+      field4: { label: 'Energi', unit: 'kWh', digits: 3 },
+      field5: { label: 'Frekuensi', unit: 'Hz', digits: 1 },
+      field6: { label: 'Power factor', unit: '', digits: 2 }
+    };
+
+    function showNotice(message, type='info') {
+      const el = $('notice');
+      el.textContent = message;
+      el.className = `notice show ${type}`;
+    }
+    function setStatus(text, state='') {
+      $('statusText').textContent = text;
+      $('statusDot').className = `dot ${state}`;
+    }
+    function apiUrl(path, params={}) {
+      const url = new URL(`${API_BASE}${encodeURIComponent(channelId)}/${path}`);
+      if (readKey) url.searchParams.set('api_key', readKey);
+      for (const [key, value] of Object.entries(params)) {
+        if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value);
+      }
+      return url.toString();
+    }
+    async function fetchJson(url) {
+      const response = await fetch(url, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (data && data.status && Number(data.status) >= 400) throw new Error(data.message || `ThingSpeak status ${data.status}`);
+      return data;
+    }
+    function parseNumber(value) {
+      if (value === null || value === undefined || value === '') return null;
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+    function formatNumber(value, digits=1) {
+      const n = parseNumber(value);
+      return n === null ? '--' : n.toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    }
+    function formatTime(value, withDate=true) {
+      if (!value) return '--';
+      const d = new Date(value);
+      if (Number.isNaN(d.getTime())) return String(value);
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: TIME_ZONE,
+        ...(withDate ? { day: '2-digit', month: 'short', year: 'numeric' } : {}),
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      }).format(d);
+    }
+    function updateMetricCards(entry) {
+      for (let i=1; i<=6; i++) {
+        const key = `field${i}`;
+        const spec = fields[key];
+        $(['','voltage','current','power','energy','frequency','pf'][i]).textContent = formatNumber(entry[key], spec.digits);
+      }
+      $('updatedAt').textContent = `Diperbarui ${formatTime(entry.created_at)}`;
+      $('lastTimestamp').textContent = formatTime(entry.created_at);
+      $('entryId').textContent = entry.entry_id ?? '--';
+    }
+    function setChartEmpty(message) {
+      $('chartEmpty').textContent = message;
+      $('chartEmpty').style.display = 'flex';
+      if (chart) { chart.destroy(); chart = null; }
+    }
+    function renderChart(feeds) {
+      const key = $('fieldSelect').value;
+      const spec = fields[key];
+      const valid = (feeds || []).filter(row => row.created_at && parseNumber(row[key]) !== null);
+      const labels = valid.map(row => formatTime(row.created_at, false));
+      const values = valid.map(row => parseNumber(row[key]));
+      $('pointCount').textContent = `${valid.length.toLocaleString('id-ID')} titik data`;
+      $('chartEmpty').style.display = valid.length ? 'none' : 'flex';
+      if (!valid.length) {
+        setChartEmpty('Belum ada data pada periode ini. Pastikan ESP32 sudah mengirim data ke Channel.');
+        return;
+      }
+      if (chart) chart.destroy();
+      chart = new Chart($('historyChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `${spec.label} (${spec.unit || 'PF'})`,
+            data: values,
+            borderColor: '#42c4a1',
+            backgroundColor: 'rgba(66,196,161,.12)',
+            borderWidth: 2,
+            pointRadius: valid.length > 150 ? 0 : 2,
+            pointHoverRadius: 4,
+            fill: true,
+            tension: .25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { intersect: false, mode: 'index' },
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${formatNumber(ctx.parsed.y, spec.digits)} ${spec.unit}` } }
+          },
+          scales: {
+            x: { ticks: { color: '#93a4ba', maxTicksLimit: 7, maxRotation: 0 }, grid: { color: 'rgba(147,164,186,.08)' } },
+            y: { ticks: { color: '#93a4ba' }, grid: { color: 'rgba(147,164,186,.10)' }, title: { display: true, text: spec.unit || 'PF', color: '#93a4ba' } }
+          }
+        }
+      });
+    }
+    function localDateTimeString(date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+    function historyParams(period) {
+      if (period === 'live') return { results: 100 };
+      if (period === '24h') return { minutes: 1440, results: 4320 };
+      if (period === 'today') {
+        const now = new Date();
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
+        return { start: localDateTimeString(start), end: localDateTimeString(now), timezone: TIME_ZONE, results: 4320 };
+      }
+      if (period === 'week') return { days: 7, average: 10 };
+      if (period === 'month') return { days: 30, average: 60 };
+      return { results: 100 };
+    }
+    const periodNames = { live: 'Data terkini · 100 pembacaan terakhir', '24h': '24 jam terakhir', today: 'Hari ini · sejak pukul 00.00 WIB', week: '7 hari terakhir · rata-rata per 10 menit', month: '30 hari terakhir · rata-rata per 60 menit' };
+    async function loadLatest() {
+      const entry = await fetchJson(apiUrl('feeds/last.json'));
+      if (!entry || !entry.created_at) throw new Error('Channel belum memiliki data. Pastikan ESP32 sudah mengirim data.');
+      updateMetricCards(entry);
+      setStatus('Terhubung · data diterima', 'online');
+      return entry;
+    }
+    async function loadHistory() {
+      $('chartSubtitle').textContent = periodNames[selectedPeriod];
+      const params = historyParams(selectedPeriod);
+      const data = await fetchJson(apiUrl('feeds.json', params));
+      renderChart(data.feeds || []);
+    }
+    async function connectDashboard() {
+      const id = $('channelId').value.trim();
+      const key = $('readKey').value.trim();
+      if (!/^\d+$/.test(id)) {
+        showNotice('Channel ID harus berupa angka.', 'error');
+        return;
+      }
+      channelId = id;
+      readKey = key;
+      $('connectBtn').disabled = true;
+      $('connectBtn').textContent = 'Menghubungkan...';
+      setStatus('Menghubungkan...', '');
+      try {
+        await loadLatest();
+        await loadHistory();
+        isConnected = true;
+        showNotice('Berhasil terhubung. Nilai terbaru diperbarui otomatis setiap 20 detik.', 'ok');
+        if (latestTimer) clearInterval(latestTimer);
+        if (historyTimer) clearInterval(historyTimer);
+        latestTimer = setInterval(async () => {
+          try { await loadLatest(); }
+          catch (err) { setStatus('Gagal membaca data', 'error'); showNotice(`Gagal memperbarui data terbaru: ${err.message}`, 'error'); }
+        }, REFRESH_MS);
+        historyTimer = setInterval(async () => {
+          try { await loadHistory(); }
+          catch (err) { console.warn(err); }
+        }, selectedPeriod === 'live' ? 60000 : 300000);
+      } catch (err) {
+        isConnected = false;
+        setStatus('Tidak terhubung', 'error');
+        showNotice(`Tidak dapat membaca Channel: ${err.message}. Periksa Channel ID, Read API Key, dan koneksi internet.`, 'error');
+      } finally {
+        $('connectBtn').disabled = false;
+        $('connectBtn').textContent = 'Hubungkan';
+      }
+    }
+    async function changePeriod(period) {
+      selectedPeriod = period;
+      document.querySelectorAll('#periodButtons button').forEach(btn => btn.classList.toggle('active', btn.dataset.period === period));
+      $('chartSubtitle').textContent = periodNames[period];
+      if (!isConnected) return;
+      try { await loadHistory(); }
+      catch (err) { showNotice(`Grafik gagal dimuat: ${err.message}`, 'error'); }
+      if (historyTimer) clearInterval(historyTimer);
+      historyTimer = setInterval(async () => { try { await loadHistory(); } catch (err) { console.warn(err); } }, period === 'live' ? 60000 : 300000);
+    }
+    $('connectBtn').addEventListener('click', connectDashboard);
+    $('fieldSelect').addEventListener('change', () => { if (isConnected) loadHistory().catch(err => showNotice(err.message, 'error')); });
+    document.querySelectorAll('#periodButtons button').forEach(btn => btn.addEventListener('click', () => changePeriod(btn.dataset.period)));
+  </script>
+</body>
+</html>
