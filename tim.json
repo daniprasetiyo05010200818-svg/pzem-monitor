@@ -1,0 +1,31 @@
+{
+  "judul": "Monitoring Listrik dengan PZEM-004T",
+  "kelompok": "5-TOLI 5A",
+  "deskripsi": "Praktikum IoT TOLI5 2026: PZEM-004T dibaca ESP32 lewat Modbus, dikirim melalui WiFi ke ThingSpeak, lalu ditampilkan pada dashboard web.",
+  "anggota": [
+    {
+      "nama": "DANI PRASETIYO",
+      "nim": "2403411028",
+      "peran": "Anggota",
+      "foto": "foto/dani.jpeg"
+    },
+    {
+      "nama": "GATHAFAN WIDAD AKBAR",
+      "nim": "2403411027",
+      "peran": "Anggota",
+      "foto": "foto/gege.jpeg"
+    },
+    {
+      "nama": "AISYAH ANGGRAINI PUTRI",
+      "nim": "2403411020",
+      "peran": "Anggota",
+      "foto": "foto/ais.jpeg"
+    },
+    {
+      "nama": "A.NAUVAL FAUZAN",
+      "nim": "2403411043",
+      "peran": "Anggota",
+      "foto": "foto/nopal.jpeg"
+    }
+  ]
+}

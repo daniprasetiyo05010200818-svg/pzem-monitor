@@ -1,397 +1,413 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1220">
-  <title>PZEM Energy Monitor</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <style>
-    :root {
-      --bg: #0b1220;
-      --panel: #111c2e;
-      --panel-2: #17243a;
-      --line: #26364e;
-      --text: #e8eef8;
-      --muted: #93a4ba;
-      --accent: #42c4a1;
-      --accent-2: #55a7ff;
-      --danger: #ff7272;
-      --warning: #f4c66a;
-      --radius: 18px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: radial-gradient(circle at 10% 0%, #172b46 0, var(--bg) 43%);
-      color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      min-height: 100vh;
-    }
-    .wrap { width: min(1180px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 42px; }
-    header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:22px; }
-    .eyebrow { color:var(--accent); font-size:11px; letter-spacing:.16em; font-weight:800; text-transform:uppercase; }
-    h1 { font-size:clamp(25px,4vw,36px); line-height:1.1; margin:8px 0 7px; letter-spacing:-.04em; }
-    .sub { color:var(--muted); font-size:13px; line-height:1.55; }
-    .status { display:flex; align-items:center; gap:9px; border:1px solid var(--line); border-radius:999px; padding:9px 13px; background:rgba(17,28,46,.8); white-space:nowrap; font-size:12px; color:var(--muted); }
-    .dot { width:8px; height:8px; border-radius:50%; background:#64748b; box-shadow:0 0 0 4px rgba(100,116,139,.12); }
-    .dot.online { background:var(--accent); box-shadow:0 0 0 4px rgba(66,196,161,.13); }
-    .dot.error { background:var(--danger); box-shadow:0 0 0 4px rgba(255,114,114,.13); }
-    .panel { background:linear-gradient(145deg, rgba(20,33,53,.97), rgba(14,24,41,.97)); border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 12px 30px rgba(0,0,0,.16); }
-    .setup { padding:17px; margin-bottom:18px; }
-    .setup-head { display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:13px; }
-    h2 { margin:0; font-size:15px; letter-spacing:-.01em; }
-    .hint { color:var(--muted); font-size:11px; }
-    .form-grid { display:grid; grid-template-columns: 1fr 1.4fr auto; gap:10px; align-items:end; }
-    label { display:block; color:var(--muted); font-size:11px; margin:0 0 7px; }
-    input { width:100%; min-width:0; border:1px solid var(--line); border-radius:11px; background:#0b1525; color:var(--text); padding:12px 13px; outline:none; font-size:13px; }
-    input:focus { border-color:var(--accent-2); box-shadow:0 0 0 3px rgba(85,167,255,.12); }
-    button { cursor:pointer; border:1px solid var(--line); color:var(--text); background:var(--panel-2); border-radius:11px; padding:11px 14px; font-weight:700; font-size:12px; transition:.15s ease; }
-    button:hover { border-color:#52708f; transform:translateY(-1px); }
-    button.primary { background:var(--accent); color:#06241c; border-color:var(--accent); }
-    button:disabled { opacity:.55; cursor:wait; transform:none; }
-    .privacy { color:var(--muted); font-size:11px; margin:11px 0 0; line-height:1.5; }
-    .notice { display:none; padding:11px 13px; border-radius:11px; margin-top:12px; font-size:12px; line-height:1.5; }
-    .notice.show { display:block; }
-    .notice.info { color:#b9d9ff; background:rgba(85,167,255,.1); border:1px solid rgba(85,167,255,.22); }
-    .notice.error { color:#ffc0c0; background:rgba(255,114,114,.09); border:1px solid rgba(255,114,114,.22); }
-    .notice.ok { color:#aaf0d9; background:rgba(66,196,161,.09); border:1px solid rgba(66,196,161,.22); }
-    .section-title { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:23px 2px 12px; }
-    .section-title p { color:var(--muted); margin:5px 0 0; font-size:11px; }
-    .cards { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
-    .metric { padding:17px; min-height:124px; position:relative; overflow:hidden; }
-    .metric:after { content:""; position:absolute; width:90px; height:90px; border-radius:50%; right:-34px; bottom:-48px; background:rgba(85,167,255,.07); }
-    .metric-top { color:var(--muted); font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .metric-icon { color:var(--accent-2); font-size:17px; }
-    .metric-value { font-size:clamp(25px,4vw,34px); font-weight:800; letter-spacing:-.045em; margin:13px 0 2px; font-variant-numeric:tabular-nums; }
-    .metric-unit { color:var(--muted); font-size:11px; }
-    .chart-panel { padding:17px; margin-top:18px; }
-    .chart-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:14px; }
-    .select-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-    select { border:1px solid var(--line); border-radius:10px; background:#0b1525; color:var(--text); padding:10px 12px; font-size:12px; outline:none; }
-    .periods { display:flex; gap:6px; flex-wrap:wrap; }
-    .periods button { padding:9px 12px; color:var(--muted); }
-    .periods button.active { background:rgba(66,196,161,.14); border-color:rgba(66,196,161,.55); color:#aaf0d9; }
-    .chart-area { position:relative; height:320px; }
-    .chart-foot { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:10px; margin-top:8px; flex-wrap:wrap; }
-    .bottom-grid { display:grid; grid-template-columns:1.2fr .8fr; gap:12px; margin-top:18px; }
-    .info-card { padding:17px; }
-    .info-list { display:grid; grid-template-columns:1fr 1fr; gap:13px; margin-top:15px; }
-    .info-label { color:var(--muted); font-size:11px; }
-    .info-value { margin-top:5px; font-size:14px; font-weight:700; }
-    .empty { color:var(--muted); display:flex; align-items:center; justify-content:center; height:100%; text-align:center; font-size:13px; padding:20px; }
-    footer { color:#71839a; text-align:center; font-size:10px; line-height:1.6; margin-top:22px; }
-    @media (max-width:760px) {
-      .wrap { width:min(100% - 22px, 600px); padding-top:20px; }
-      header { flex-direction:column; }
-      .form-grid { grid-template-columns:1fr; }
-      .form-grid button { width:100%; }
-      .cards { grid-template-columns:repeat(2,1fr); gap:9px; }
-      .metric { padding:14px; min-height:112px; }
-      .chart-area { height:270px; }
-      .bottom-grid { grid-template-columns:1fr; }
-      .section-title { align-items:flex-start; flex-direction:column; }
-      .status { align-self:flex-start; }
-    }
-    @media (max-width:370px) { .cards { grid-template-columns:1fr 1fr; } .metric-value { font-size:23px; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard PZEM</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+<style>
+:root{--bg:#eaf2fb;--kartu:rgba(255,255,255,.72);--teks:#16202e;--redup:#56677b;--garis:rgba(110,135,170,.30);--aksen:#2563eb;--hijau:#16a34a;--merah:#dc2626;--b1:#60a5fa;--b2:#22d3ee;--b3:#fbbf24;--kisi:rgba(37,99,235,.10)}
+@media(prefers-color-scheme:dark){:root{--bg:#060b17;--kartu:rgba(14,24,44,.72);--teks:#e6ebf1;--redup:#9aa8bd;--garis:rgba(130,160,210,.22);--aksen:#3b82f6;--b1:#2563eb;--b2:#0891b2;--b3:#d97706;--kisi:rgba(96,165,250,.10)}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:16px;background:var(--bg);color:var(--teks);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wadah{max-width:980px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+h1{font-size:clamp(20px,4.5vw,28px);margin:0;line-height:1.2}h3{margin:16px 0 8px;font-size:15px}
+small,.redup{color:var(--redup);font-size:12px}
+.status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;color:#fff;background:var(--redup)}
+.status.on{background:var(--hijau)}.status.off{background:var(--merah)}
+.titik{width:8px;height:8px;border-radius:50%;background:#fff}
+.status.on .titik{animation:denyut 1.4s infinite}
+@keyframes denyut{from{box-shadow:0 0 0 0 rgba(255,255,255,.9)}to{box-shadow:0 0 0 8px rgba(255,255,255,0)}}
+.tab{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--garis)}
+.tab button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;font-size:15px;color:var(--redup);cursor:pointer}
+.tab button.aktif{color:var(--aksen);border-bottom-color:var(--aksen);font-weight:600}
+.kontrol{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+select{padding:6px 8px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:5px 12px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13px;cursor:pointer}
+.chips button.aktif{background:var(--aksen);border-color:var(--aksen);color:#fff}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:12px}
+.dua{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.kartu{background:var(--kartu);border:1px solid var(--garis);border-radius:14px;padding:12px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.kartu small{display:block;margin-bottom:2px}
+.kartu b{font-size:24px}.kartu em{font-style:normal;color:var(--redup);font-size:13px}
+.gauge{text-align:center}.gauge svg{width:100%;max-width:230px}
+.gauge b{display:block;margin-top:-34px;font-size:32px}
+.alur,.isi{fill:none;stroke-width:10;stroke-linecap:round}.alur{stroke:var(--garis)}
+.isi{stroke:var(--aksen);stroke-dasharray:0 100;transition:stroke-dasharray .8s ease}
+.kepala{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.grafik{position:relative;height:280px;margin-top:8px}
+.tabel-wadah{overflow-x:auto;padding:4px 8px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--garis);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.anggota{text-align:center}.anggota b{font-size:16px;display:block}
+.foto{width:96px;height:96px;border-radius:50%;margin:0 auto 8px;background:var(--aksen);color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;overflow:hidden}
+.foto img{width:100%;height:100%;object-fit:cover}
+#galat{color:var(--merah);font-size:13px;min-height:18px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ===== LATAR BERGERAK ===== */
+:root{--laju:2.5}   /* UBAH ANGKA INI: 1 = pelan, 2.5 = cepat, 4 = sangat cepat */
+.latar{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
+.blob.b1{width:46vmax;height:46vmax;background:var(--b1);top:-14vmax;left:-12vmax;animation:melayang1 calc(22s / var(--laju)) ease-in-out infinite alternate}
+.blob.b2{width:40vmax;height:40vmax;background:var(--b2);bottom:-16vmax;right:-10vmax;animation:melayang2 calc(26s / var(--laju)) ease-in-out infinite alternate}
+.blob.b3{width:26vmax;height:26vmax;background:var(--b3);top:38%;left:46%;opacity:.28;animation:melayang3 calc(30s / var(--laju)) ease-in-out infinite alternate}
+.kisi{position:absolute;inset:-60px;background-image:linear-gradient(var(--kisi) 1px,transparent 1px),linear-gradient(90deg,var(--kisi) 1px,transparent 1px);background-size:56px 56px;animation:geser calc(14s / var(--laju)) linear infinite;-webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 30%,#000 20%,transparent 75%)}
+@keyframes melayang1{to{transform:translate(26vmax,18vmax) scale(1.2)}}
+@keyframes melayang2{to{transform:translate(-24vmax,-16vmax) scale(1.25)}}
+@keyframes melayang3{to{transform:translate(-28vmax,18vmax) scale(.75)}}
+@keyframes geser{to{transform:translate(56px,56px)}}
+.sorot{position:absolute;left:0;top:0;width:480px;height:480px;margin:-240px 0 0 -240px;border-radius:50%;background:radial-gradient(circle,var(--b2) 0%,transparent 68%);opacity:.5;will-change:transform}
+@media(prefers-reduced-motion:reduce){.sorot{display:none}}
+/* ===== JUDUL, PANEL, KARTU ===== */
+.judul-wadah{display:flex;align-items:center;gap:12px}
+.kilat{font-size:34px;filter:drop-shadow(0 0 10px var(--b3));animation:kedip 2.4s ease-in-out infinite}
+@keyframes kedip{50%{transform:scale(1.15);filter:drop-shadow(0 0 18px var(--b3))}}
+.sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.lencana{background:var(--aksen);color:#fff;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.panel{animation:muncul .45s ease}
+@keyframes muncul{from{opacity:0;transform:translateY(10px)}}
+.tab button:hover{color:var(--aksen)}
+.isi{filter:drop-shadow(0 0 6px var(--aksen))}
+.anggota{transition:transform .25s ease,box-shadow .25s ease}
+.anggota:hover{transform:translateY(-5px);box-shadow:0 10px 28px rgba(37,99,235,.25)}
+.foto{box-shadow:0 0 0 3px var(--aksen),0 0 18px rgba(37,99,235,.35)}
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <header>
-      <div>
-        <div class="eyebrow">IoT · Energy Monitoring</div>
-        <h1>PZEM Energy Monitor</h1>
-        <div class="sub">Dashboard pemantauan listrik berbasis ESP32, PZEM-004T, dan ThingSpeak Cloud.</div>
-      </div>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Belum terhubung</span></div>
-    </header>
+<div class="latar" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><i class="kisi"></i><i class="sorot"></i></div>
+<div class="wadah">
+  <header>
+    <div class="judul-wadah"><span class="kilat" aria-hidden="true">⚡</span><div><h1 id="judul">Dashboard Monitoring PZEM</h1><div class="sub"><span id="chip-kel" class="lencana" hidden></span><small id="sub2"></small></div></div></div>
+    <span id="status" class="status"><i class="titik"></i><span id="status-teks">Menunggu data…</span></span>
+  </header>
+  <nav class="tab">
+    <button data-tab="terkini">Terkini</button><button data-tab="riwayat">Riwayat</button><button data-tab="tim">Tim</button>
+  </nav>
+  <div class="kontrol">
+    <select id="device" title="Pilih alat"><option value="">Semua alat</option></select>
+    <small id="terakhir"></small>
+  </div>
+  <div id="galat"></div>
 
-    <section class="panel setup">
-      <div class="setup-head">
-        <h2>Koneksi ThingSpeak</h2>
-        <span class="hint">Konfigurasi perangkat</span>
-      </div>
-      <div class="form-grid">
-        <div>
-          <label for="channelId">Channel ID</label>
-          <input id="channelId" inputmode="numeric" value="3619217" placeholder="Contoh: 1234567">
-        </div>
-        <div>
-          <label for="readKey">Read API Key (kosongkan jika Channel Public)</label>
-          <input id="readKey" type="password" autocomplete="off" placeholder="Masukkan Read API Key, bukan Write API Key">
-        </div>
-        <button class="primary" id="connectBtn">Hubungkan</button>
-      </div>
-      <p class="privacy">Read API Key hanya dipakai di sesi halaman ini dan tidak disimpan di file. Jangan bagikan key atau publikasikan screenshot yang menampilkannya. Untuk Channel Private, gunakan Read API Key. <a href="https://www.mathworks.com/help/thingspeak/readdata.html" target="_blank" rel="noopener" style="color:#8fc5ff">Dokumentasi API</a>.</p>
-      <div class="notice" id="notice"></div>
-    </section>
-
-    <div class="section-title">
-      <div><h2>Pengukuran terkini</h2><p>Nilai terbaru dari Channel ThingSpeak</p></div>
-      <div class="hint" id="updatedAt">Belum ada data</div>
+  <section id="tab-terkini" class="panel">
+    <div class="grid dua">
+      <div class="kartu gauge"><small>Daya</small>
+        <svg viewBox="0 0 120 70"><path class="alur" d="M10 60A50 50 0 0 1 110 60"/><path id="g-daya" class="isi" pathLength="100" d="M10 60A50 50 0 0 1 110 60"/></svg>
+        <b><span id="v-daya">–</span> <em>W</em></b></div>
+      <div class="kartu gauge"><small>Tegangan</small>
+        <svg viewBox="0 0 120 70"><path class="alur" d="M10 60A50 50 0 0 1 110 60"/><path id="g-tegangan" class="isi" pathLength="100" d="M10 60A50 50 0 0 1 110 60"/></svg>
+        <b><span id="v-tegangan">–</span> <em>V</em></b></div>
     </div>
+    <div class="grid">
+      <div class="kartu"><small>Arus</small><b id="v-arus">–</b> <em>A</em></div>
+      <div class="kartu"><small>Energi</small><b id="v-energi">–</b> <em>kWh</em></div>
+      <div class="kartu"><small>Frekuensi</small><b id="v-frekuensi">–</b> <em>Hz</em></div>
+      <div class="kartu"><small>Faktor daya</small><b id="v-pf">–</b></div>
+    </div>
+    <div class="kartu">
+      <div class="kepala"><small>Grafik 1 jam terakhir · diperbarui otomatis tiap 5 detik</small>
+        <div class="chips" id="metrik-t"><button data-m="daya" class="aktif">Daya</button><button data-m="tegangan">Tegangan</button><button data-m="arus">Arus</button></div></div>
+      <div class="grafik"><canvas id="g-terkini"></canvas></div>
+    </div>
+  </section>
 
-    <section class="cards" aria-label="Nilai sensor">
-      <article class="panel metric"><div class="metric-top"><span>Tegangan</span><span class="metric-icon">ϟ</span></div><div class="metric-value" id="voltage">--</div><div class="metric-unit">Volt (V)</div></article>
-      <article class="panel metric"><div class="metric-top"><span>Arus</span><span class="metric-icon">↗</span></div><div class="metric-value" id="current">--</div><div class="metric-unit">Ampere (A)</div></article>
-      <article class="panel metric"><div class="metric-top"><span>Daya aktif</span><span class="metric-icon">▰</span></div><div class="metric-value" id="power">--</div><div class="metric-unit">Watt (W)</div></article>
-      <article class="panel metric"><div class="metric-top"><span>Energi</span><span class="metric-icon">▤</span></div><div class="metric-value" id="energy">--</div><div class="metric-unit">Kilowatt-hour (kWh)</div></article>
-      <article class="panel metric"><div class="metric-top"><span>Frekuensi</span><span class="metric-icon">∿</span></div><div class="metric-value" id="frequency">--</div><div class="metric-unit">Hertz (Hz)</div></article>
-      <article class="panel metric"><div class="metric-top"><span>Power factor</span><span class="metric-icon">φ</span></div><div class="metric-value" id="pf">--</div><div class="metric-unit">Cos φ</div></article>
-    </section>
+  <section id="tab-riwayat" class="panel" hidden>
+    <div class="kontrol">
+      <div class="chips" id="rentang"><button data-jam="1">1 jam</button><button data-jam="24" class="aktif">24 jam</button><button data-jam="168">7 hari</button><button data-jam="720">30 hari</button></div>
+      <div class="chips" id="metrik-r"><button data-m="daya" class="aktif">Daya</button><button data-m="tegangan">Tegangan</button><button data-m="arus">Arus</button></div>
+    </div>
+    <div class="grid">
+      <div class="kartu"><small>Daya minimum (W)</small><b id="s-min">–</b></div>
+      <div class="kartu"><small>Daya rata-rata (W)</small><b id="s-rata">–</b></div>
+      <div class="kartu"><small>Daya maksimum (W)</small><b id="s-maks">–</b></div>
+      <div class="kartu"><small>Pemakaian energi (kWh)</small><b id="s-energi">–</b></div>
+      <div class="kartu"><small>Jumlah titik data</small><b id="s-jumlah">–</b></div>
+    </div>
+    <div class="kartu"><div class="grafik"><canvas id="g-riwayat"></canvas></div></div>
+    <h3>10 data terakhir</h3>
+    <div class="kartu tabel-wadah"><table>
+      <thead><tr><th>Waktu</th><th>Alat</th><th>V</th><th>A</th><th>W</th><th>kWh</th><th>PF</th><th>RSSI</th></tr></thead>
+      <tbody id="tabel"></tbody></table></div>
+  </section>
 
-    <section class="panel chart-panel">
-      <div class="chart-toolbar">
-        <div>
-          <h2>Grafik histori</h2>
-          <div class="hint" id="chartSubtitle" style="margin-top:5px">Pilih parameter dan periode data</div>
-        </div>
-        <div class="select-row">
-          <label for="fieldSelect" style="margin:0">Parameter</label>
-          <select id="fieldSelect">
-            <option value="field1">Tegangan (V)</option>
-            <option value="field2">Arus (A)</option>
-            <option value="field3">Daya (W)</option>
-            <option value="field4">Energi (kWh)</option>
-            <option value="field5">Frekuensi (Hz)</option>
-            <option value="field6">Power factor</option>
-          </select>
-        </div>
-      </div>
-      <div class="periods" id="periodButtons">
-        <button data-period="live" class="active">Terkini</button>
-        <button data-period="24h">24 Jam</button>
-        <button data-period="today">Hari Ini</button>
-        <button data-period="week">1 Minggu</button>
-        <button data-period="month">1 Bulan</button>
-      </div>
-      <div class="chart-area" style="margin-top:14px"><canvas id="historyChart"></canvas><div class="empty" id="chartEmpty">Hubungkan ke ThingSpeak untuk menampilkan grafik.</div></div>
-      <div class="chart-foot"><span id="pointCount">0 titik data</span><span>Waktu ditampilkan dalam WIB (Asia/Jakarta)</span></div>
-    </section>
+  <section id="tab-tim" class="panel" hidden>
+    <div class="kartu"><b id="tim-judul" style="font-size:18px"></b><p id="tim-desk" class="redup" style="font-size:14px"></p></div>
+    <h3>Anggota</h3>
+    <div class="grid" id="anggota"></div>
+  </section>
+</div>
 
-    <section class="bottom-grid">
-      <div class="panel info-card">
-        <h2>Informasi pembacaan</h2>
-        <div class="info-list">
-          <div><div class="info-label">Waktu data terakhir</div><div class="info-value" id="lastTimestamp">--</div></div>
-          <div><div class="info-label">Entry ID</div><div class="info-value" id="entryId">--</div></div>
-          <div><div class="info-label">Interval kirim ESP32</div><div class="info-value">20 detik</div></div>
-          <div><div class="info-label">Penyimpanan</div><div class="info-value">ThingSpeak Cloud</div></div>
-        </div>
-      </div>
-      <div class="panel info-card">
-        <h2>Catatan sistem</h2>
-        <p class="sub" style="margin:12px 0 0">Dashboard membaca data dari ThingSpeak. ESP32 tetap menjadi perangkat pengirim, sedangkan histori disimpan di Channel cloud. Dashboard harus dibuka melalui internet.</p>
-      </div>
-    </section>
+<script>
+const REFRESH_MS = 5000;                         // data terkini diperbarui tiap 5 detik
+const DAYA_MAKS = 1000;                          // skala penuh gauge daya (W): naikkan jika bebanmu besar
+const TEG_MIN = 180, TEG_MAKS = 250;             // skala gauge tegangan (V)
+const SATUAN = { daya: 'W', tegangan: 'V', arus: 'A' };
+const WARNA = { daya: '#2563eb', tegangan: '#f59e0b', arus: '#10b981' };
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const gaya = getComputedStyle(document.body);
+Chart.defaults.color = gaya.color;
+Chart.defaults.borderColor = gaya.getPropertyValue('--garis').trim();
 
-    <footer>ESP32 + PZEM-004T v3.0 · ThingSpeak REST API · Dashboard versi awal<br>Website ini hanya membaca data; tidak mengendalikan instalasi listrik.</footer>
-  </main>
+let tabAktif = 'terkini', jamR = 24, mR = 'daya', mT = 'daya';
+let dT = null, dR = null, daftarSudahDiisi = false, tik = 0;
+let sTerbaru = null, sMasuk = 0, sOffline = 120;
+const grafik = {};
 
-  <script>
-    const API_BASE = 'https://api.thingspeak.com/channels/';
-    const TIME_ZONE = 'Asia/Jakarta';
-    const REFRESH_MS = 20000;
-    const $ = (id) => document.getElementById(id);
-    let channelId = '';
-    let readKey = '';
-    let selectedPeriod = 'live';
-    let chart = null;
-    let latestTimer = null;
-    let historyTimer = null;
-    let isConnected = false;
+function angka(x, d) { return (x === null || x === undefined) ? '–' : Number(x).toFixed(d); }
+function lalu(s) { return s < 60 ? s + ' dtk' : s < 3600 ? Math.floor(s / 60) + ' mnt' : Math.floor(s / 3600) + ' jam'; }
 
-    const fields = {
-      field1: { label: 'Tegangan', unit: 'V', digits: 1 },
-      field2: { label: 'Arus', unit: 'A', digits: 3 },
-      field3: { label: 'Daya aktif', unit: 'W', digits: 1 },
-      field4: { label: 'Energi', unit: 'kWh', digits: 3 },
-      field5: { label: 'Frekuensi', unit: 'Hz', digits: 1 },
-      field6: { label: 'Power factor', unit: '', digits: 2 }
-    };
+// angka "berjalan" menuju nilai baru
+function animAngka(id, ke, desimal) {
+  const el = $(id);
+  if (ke === null || ke === undefined) { el.textContent = '–'; el._v = null; return; }
+  ke = Number(ke);
+  const dari = (el._v === undefined || el._v === null) ? ke : el._v, mulai = performance.now();
+  el._v = ke;
+  if (REDUCE || dari === ke) { el.textContent = ke.toFixed(desimal); return; }
+  (function f(t) {
+    const p = Math.min(1, (t - mulai) / 600);
+    el.textContent = (dari + (ke - dari) * p).toFixed(desimal);
+    if (p < 1 && el._v === ke) requestAnimationFrame(f);
+  })(mulai);
+}
+function gauge(id, nilai, min, maks) {
+  const p = nilai === null ? 0 : Math.max(0, Math.min(100, (nilai - min) / (maks - min) * 100));
+  $(id).style.strokeDasharray = p + ' 100';
+}
 
-    function showNotice(message, type='info') {
-      const el = $('notice');
-      el.textContent = message;
-      el.className = `notice show ${type}`;
-    }
-    function setStatus(text, state='') {
-      $('statusText').textContent = text;
-      $('statusDot').className = `dot ${state}`;
-    }
-    function apiUrl(path, params={}) {
-      const url = new URL(`${API_BASE}${encodeURIComponent(channelId)}/${path}`);
-      if (readKey) url.searchParams.set('api_key', readKey);
-      for (const [key, value] of Object.entries(params)) {
-        if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value);
-      }
-      return url.toString();
-    }
-    async function fetchJson(url) {
-      const response = await fetch(url, { cache: 'no-store' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      if (data && data.status && Number(data.status) >= 400) throw new Error(data.message || `ThingSpeak status ${data.status}`);
-      return data;
-    }
-    function parseNumber(value) {
-      if (value === null || value === undefined || value === '') return null;
-      const n = Number(value);
-      return Number.isFinite(n) ? n : null;
-    }
-    function formatNumber(value, digits=1) {
-      const n = parseNumber(value);
-      return n === null ? '--' : n.toLocaleString('id-ID', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    }
-    function formatTime(value, withDate=true) {
-      if (!value) return '--';
-      const d = new Date(value);
-      if (Number.isNaN(d.getTime())) return String(value);
-      return new Intl.DateTimeFormat('id-ID', {
-        timeZone: TIME_ZONE,
-        ...(withDate ? { day: '2-digit', month: 'short', year: 'numeric' } : {}),
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      }).format(d);
-    }
-    function updateMetricCards(entry) {
-      for (let i=1; i<=6; i++) {
-        const key = `field${i}`;
-        const spec = fields[key];
-        $(['','voltage','current','power','energy','frequency','pf'][i]).textContent = formatNumber(entry[key], spec.digits);
-      }
-      $('updatedAt').textContent = `Diperbarui ${formatTime(entry.created_at)}`;
-      $('lastTimestamp').textContent = formatTime(entry.created_at);
-      $('entryId').textContent = entry.entry_id ?? '--';
-    }
-    function setChartEmpty(message) {
-      $('chartEmpty').textContent = message;
-      $('chartEmpty').style.display = 'flex';
-      if (chart) { chart.destroy(); chart = null; }
-    }
-    function renderChart(feeds) {
-      const key = $('fieldSelect').value;
-      const spec = fields[key];
-      const valid = (feeds || []).filter(row => row.created_at && parseNumber(row[key]) !== null);
-      const labels = valid.map(row => formatTime(row.created_at, false));
-      const values = valid.map(row => parseNumber(row[key]));
-      $('pointCount').textContent = `${valid.length.toLocaleString('id-ID')} titik data`;
-      $('chartEmpty').style.display = valid.length ? 'none' : 'flex';
-      if (!valid.length) {
-        setChartEmpty('Belum ada data pada periode ini. Pastikan ESP32 sudah mengirim data ke Channel.');
-        return;
-      }
-      if (chart) chart.destroy();
-      chart = new Chart($('historyChart'), {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: `${spec.label} (${spec.unit || 'PF'})`,
-            data: values,
-            borderColor: '#42c4a1',
-            backgroundColor: 'rgba(66,196,161,.12)',
-            borderWidth: 2,
-            pointRadius: valid.length > 150 ? 0 : 2,
-            pointHoverRadius: 4,
-            fill: true,
-            tension: .25
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          interaction: { intersect: false, mode: 'index' },
-          plugins: {
-            legend: { display: false },
-            tooltip: { callbacks: { label: ctx => `${formatNumber(ctx.parsed.y, spec.digits)} ${spec.unit}` } }
-          },
-          scales: {
-            x: { ticks: { color: '#93a4ba', maxTicksLimit: 7, maxRotation: 0 }, grid: { color: 'rgba(147,164,186,.08)' } },
-            y: { ticks: { color: '#93a4ba' }, grid: { color: 'rgba(147,164,186,.10)' }, title: { display: true, text: spec.unit || 'PF', color: '#93a4ba' } }
-          }
-        }
-      });
-    }
-    function localDateTimeString(date) {
-      const pad = n => String(n).padStart(2, '0');
-      return `${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-    }
-    function historyParams(period) {
-      if (period === 'live') return { results: 100 };
-      if (period === '24h') return { minutes: 1440, results: 4320 };
-      if (period === 'today') {
-        const now = new Date();
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
-        return { start: localDateTimeString(start), end: localDateTimeString(now), timezone: TIME_ZONE, results: 4320 };
-      }
-      if (period === 'week') return { days: 7, average: 10 };
-      if (period === 'month') return { days: 30, average: 60 };
-      return { results: 100 };
-    }
-    const periodNames = { live: 'Data terkini · 100 pembacaan terakhir', '24h': '24 jam terakhir', today: 'Hari ini · sejak pukul 00.00 WIB', week: '7 hari terakhir · rata-rata per 10 menit', month: '30 hari terakhir · rata-rata per 60 menit' };
-    async function loadLatest() {
-      const entry = await fetchJson(apiUrl('feeds/last.json'));
-      if (!entry || !entry.created_at) throw new Error('Channel belum memiliki data. Pastikan ESP32 sudah mengirim data.');
-      updateMetricCards(entry);
-      setStatus('Terhubung · data diterima', 'online');
-      return entry;
-    }
-    async function loadHistory() {
-      $('chartSubtitle').textContent = periodNames[selectedPeriod];
-      const params = historyParams(selectedPeriod);
-      const data = await fetchJson(apiUrl('feeds.json', params));
-      renderChart(data.feeds || []);
-    }
-    async function connectDashboard() {
-      const id = $('channelId').value.trim();
-      const key = $('readKey').value.trim();
-      if (!/^\d+$/.test(id)) {
-        showNotice('Channel ID harus berupa angka.', 'error');
-        return;
-      }
-      channelId = id;
-      readKey = key;
-      $('connectBtn').disabled = true;
-      $('connectBtn').textContent = 'Menghubungkan...';
-      setStatus('Menghubungkan...', '');
-      try {
-        await loadLatest();
-        await loadHistory();
-        isConnected = true;
-        showNotice('Berhasil terhubung. Nilai terbaru diperbarui otomatis setiap 20 detik.', 'ok');
-        if (latestTimer) clearInterval(latestTimer);
-        if (historyTimer) clearInterval(historyTimer);
-        latestTimer = setInterval(async () => {
-          try { await loadLatest(); }
-          catch (err) { setStatus('Gagal membaca data', 'error'); showNotice(`Gagal memperbarui data terbaru: ${err.message}`, 'error'); }
-        }, REFRESH_MS);
-        historyTimer = setInterval(async () => {
-          try { await loadHistory(); }
-          catch (err) { console.warn(err); }
-        }, selectedPeriod === 'live' ? 60000 : 300000);
-      } catch (err) {
-        isConnected = false;
-        setStatus('Tidak terhubung', 'error');
-        showNotice(`Tidak dapat membaca Channel: ${err.message}. Periksa Channel ID, Read API Key, dan koneksi internet.`, 'error');
-      } finally {
-        $('connectBtn').disabled = false;
-        $('connectBtn').textContent = 'Hubungkan';
-      }
-    }
-    async function changePeriod(period) {
-      selectedPeriod = period;
-      document.querySelectorAll('#periodButtons button').forEach(btn => btn.classList.toggle('active', btn.dataset.period === period));
-      $('chartSubtitle').textContent = periodNames[period];
-      if (!isConnected) return;
-      try { await loadHistory(); }
-      catch (err) { showNotice(`Grafik gagal dimuat: ${err.message}`, 'error'); }
-      if (historyTimer) clearInterval(historyTimer);
-      historyTimer = setInterval(async () => { try { await loadHistory(); } catch (err) { console.warn(err); } }, period === 'live' ? 60000 : 300000);
-    }
-    $('connectBtn').addEventListener('click', connectDashboard);
-    $('fieldSelect').addEventListener('change', () => { if (isConnected) loadHistory().catch(err => showNotice(err.message, 'error')); });
-    document.querySelectorAll('#periodButtons button').forEach(btn => btn.addEventListener('click', () => changePeriod(btn.dataset.period)));
-  </script>
+// status ONLINE/OFFLINE dihitung ulang tiap detik
+function renderStatus() {
+  const st = $('status'), tk = $('status-teks');
+  if (!sTerbaru) { st.className = 'status'; tk.textContent = 'Belum ada data'; $('terakhir').textContent = ''; return; }
+  const dtk = sTerbaru.detik_lalu + Math.floor((Date.now() - sMasuk) / 1000), on = dtk <= sOffline;
+  st.className = 'status ' + (on ? 'on' : 'off');
+  tk.textContent = (on ? 'ONLINE' : 'OFFLINE') + ' · ' + lalu(dtk) + ' lalu';
+  $('terakhir').textContent = 'Data terakhir ' + sTerbaru.waktu.slice(11, 19) + ' · alat ' + sTerbaru.device_id +
+    (sTerbaru.rssi === null ? '' : ' · WiFi ' + sTerbaru.rssi + ' dBm');
+}
+function simpanStatus(d) {
+  if (!daftarSudahDiisi) {
+    d.perangkat.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; $('device').appendChild(o); });
+    daftarSudahDiisi = true;
+  }
+  sTerbaru = d.terbaru; sMasuk = Date.now(); sOffline = d.offline_detik || 120;
+  renderStatus();
+}
+
+function gambar(id, d, m, jam) {
+  const label = d.grafik.map(g => jam <= 24 ? g.t.slice(11, 16) : g.t.slice(5, 16));
+  const judul = m.charAt(0).toUpperCase() + m.slice(1) + ' (' + SATUAN[m] + ')';
+  let c = grafik[id];
+  if (!c) {
+    c = grafik[id] = new Chart($(id), { type: 'line',
+      data: { labels: [], datasets: [{ data: [], fill: true, tension: .25, pointRadius: 0 }] },
+      options: { maintainAspectRatio: false, animation: REDUCE ? false : { duration: 500 },
+                 interaction: { mode: 'index', intersect: false }, scales: { y: {} } } });
+  }
+  const ds = c.data.datasets[0];
+  ds.label = judul; ds.data = d.grafik.map(g => g[m]);
+  ds.borderColor = WARNA[m]; ds.backgroundColor = WARNA[m] + '26';
+  c.data.labels = label;
+  c.options.scales.y.beginAtZero = (m !== 'tegangan');
+  c.update();
+}
+
+function renderTerkini(d) {
+  const t = d.terbaru;
+  animAngka('v-daya', t && t.daya, 1);       gauge('g-daya', t ? Number(t.daya) : null, 0, DAYA_MAKS);
+  animAngka('v-tegangan', t && t.tegangan, 1); gauge('g-tegangan', t ? Number(t.tegangan) : null, TEG_MIN, TEG_MAKS);
+  animAngka('v-arus', t && t.arus, 3);
+  animAngka('v-energi', t && t.energi, 3);
+  animAngka('v-frekuensi', t && t.frekuensi, 1);
+  animAngka('v-pf', t && t.pf, 2);
+  gambar('g-terkini', d, mT, 1);
+}
+function isiTabel(baris) {
+  const tb = $('tabel'); tb.replaceChildren();
+  baris.forEach(r => {
+    const tr = document.createElement('tr');
+    [r.waktu.slice(5, 19), r.device_id, angka(r.tegangan, 1), angka(r.arus, 3), angka(r.daya, 1),
+     angka(r.energi, 3), angka(r.pf, 2), r.rssi === null ? '–' : r.rssi]
+      .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+}
+function renderRiwayat(d) {
+  const s = d.statistik, ada = s && s.jumlah > 0;
+  $('s-min').textContent = ada ? angka(s.min_daya, 1) : '–';
+  $('s-rata').textContent = ada ? angka(s.rata_daya, 1) : '–';
+  $('s-maks').textContent = ada ? angka(s.maks_daya, 1) : '–';
+  $('s-energi').textContent = ada ? angka(s.energi_pakai, 3) : '–';
+  $('s-jumlah').textContent = s ? s.jumlah : 0;
+  gambar('g-riwayat', d, mR, jamR);
+  isiTabel(d.tabel);
+}
+
+// ===== SUMBER DATA: THINGSPEAK PUBLIC CHANNEL =====
+const TS_CHANNEL_ID = '3619217';
+const TS_FEED_URL = `https://api.thingspeak.com/channels/${TS_CHANNEL_ID}/feeds.json`;
+
+function nilaiField(feed, nomor) {
+  const v = feed[`field${nomor}`];
+  return (v === null || v === undefined || v === '') ? null : Number(v);
+}
+function waktuLokal(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23'
+  }).format(d);
+}
+function ubahFeed(feed) {
+  return {
+    waktu: waktuLokal(feed.created_at),
+    device_id: 'KEL5A',
+    tegangan: nilaiField(feed, 1),
+    arus: nilaiField(feed, 2),
+    daya: nilaiField(feed, 3),
+    energi: nilaiField(feed, 4),
+    frekuensi: nilaiField(feed, 5),
+    pf: nilaiField(feed, 6),
+    rssi: nilaiField(feed, 7)
+  };
+}
+async function ambilJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error('ThingSpeak HTTP ' + r.status);
+  const d = await r.json();
+  if (!Array.isArray(d.feeds)) throw new Error('Format data ThingSpeak tidak sesuai');
+  return d.feeds;
+}
+async function ambil(jam) {
+  // Data terbaru dan 10 kiriman terakhir diambil mentah.
+  // Grafik riwayat panjang memakai agregasi agar tidak melewati batas API.
+  let parameterGrafik;
+  if (jam === 1) parameterGrafik = 'minutes=60&results=8000';
+  else if (jam === 24) parameterGrafik = 'days=1&average=10';
+  else if (jam === 168) parameterGrafik = 'days=7&average=60';
+  else parameterGrafik = 'days=30&average=240';
+
+  const [feedsTerbaru, feedsTabel, feedsGrafik] = await Promise.all([
+    ambilJSON(`${TS_FEED_URL}?results=1`),
+    ambilJSON(`${TS_FEED_URL}?results=10`),
+    ambilJSON(`${TS_FEED_URL}?${parameterGrafik}`)
+  ]);
+
+  const terbaru = feedsTerbaru.length ? ubahFeed(feedsTerbaru[feedsTerbaru.length - 1]) : null;
+  if (terbaru) {
+    terbaru.detik_lalu = Math.max(0, Math.floor((Date.now() - new Date(feedsTerbaru[feedsTerbaru.length - 1].created_at).getTime()) / 1000));
+    terbaru.online = terbaru.detik_lalu <= 120;
+  }
+
+  const tabel = feedsTabel.slice().reverse().map(ubahFeed);
+  const grafikData = feedsGrafik.map(ubahFeed).filter(x =>
+    x.waktu && x.tegangan !== null && x.arus !== null && x.daya !== null
+  );
+  const daya = grafikData.map(x => x.daya).filter(Number.isFinite);
+  const energi = grafikData.map(x => x.energi).filter(Number.isFinite);
+  const statistik = {
+    min_daya: daya.length ? Math.min(...daya) : null,
+    rata_daya: daya.length ? daya.reduce((a, b) => a + b, 0) / daya.length : null,
+    maks_daya: daya.length ? Math.max(...daya) : null,
+    energi_pakai: energi.length > 1 ? Math.max(0, Math.max(...energi) - Math.min(...energi)) : 0,
+    jumlah: grafikData.length
+  };
+
+  return {
+    perangkat: ['KEL5A'],
+    offline_detik: 120,
+    terbaru,
+    statistik,
+    grafik: grafikData.map(x => ({
+      t: x.waktu, tegangan: x.tegangan, arus: x.arus, daya: x.daya
+    })),
+    tabel
+  };
+}
+async function muatTerkini() {
+  try { dT = await ambil(1); simpanStatus(dT); renderTerkini(dT); $('galat').textContent = ''; }
+  catch (e) { $('galat').textContent = 'Gagal memuat data: ' + e.message; }
+}
+async function muatRiwayat() {
+  try { dR = await ambil(jamR); simpanStatus(dR); renderRiwayat(dR); $('galat').textContent = ''; }
+  catch (e) { $('galat').textContent = 'Gagal memuat riwayat: ' + e.message; }
+}
+async function muatTim() {
+  try {
+    const t = await (await fetch('tim.json', { cache: 'no-store' })).json();
+    if (t.judul) { $('judul').textContent = t.judul; document.title = t.judul; }
+    $('chip-kel').textContent = t.kelompok ? 'Kelompok ' + t.kelompok : '';
+    $('chip-kel').hidden = !t.kelompok;
+    $('sub2').textContent = t.subjudul || '';
+    $('tim-judul').textContent = t.judul || '';
+    $('tim-desk').textContent = t.deskripsi || '';
+    const wadah = $('anggota'); wadah.replaceChildren();
+    (t.anggota || []).forEach(a => {
+      const k = document.createElement('div'); k.className = 'kartu anggota';
+      const av = document.createElement('div'); av.className = 'foto';
+      av.textContent = (a.nama || '?').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+      if (a.foto) { const im = new Image(); im.alt = a.nama || ''; im.onload = () => av.replaceChildren(im); im.src = a.foto; }
+      const nama = document.createElement('b'); nama.textContent = a.nama || '';
+      const peran = document.createElement('small'); peran.textContent = a.peran || '';
+      const nim = document.createElement('small'); nim.textContent = a.nim ? 'NIM ' + a.nim : '';
+      k.append(av, nama, peran, nim); wadah.appendChild(k);
+    });
+  } catch (e) { $('tim-desk').textContent = 'tim.json tidak ditemukan atau formatnya salah.'; }
+}
+
+function bukaTab(nama) {
+  tabAktif = nama;
+  document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('aktif', b.dataset.tab === nama));
+  document.querySelectorAll('.panel').forEach(p => { p.hidden = p.id !== 'tab-' + nama; });
+  history.replaceState(null, '', '#' + nama);
+  if (nama === 'riwayat') muatRiwayat();
+}
+function chip(id, kunci, aksi) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $(id).querySelectorAll('button').forEach(x => x.classList.toggle('aktif', x === b));
+    aksi(b.dataset[kunci]);
+  });
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => bukaTab(b.dataset.tab)));
+chip('rentang', 'jam', v => { jamR = Number(v); muatRiwayat(); });
+chip('metrik-r', 'm', v => { mR = v; if (dR) gambar('g-riwayat', dR, mR, jamR); });
+chip('metrik-t', 'm', v => { mT = v; if (dT) gambar('g-terkini', dT, mT, 1); });
+$('device').addEventListener('change', () => { muatTerkini(); if (tabAktif === 'riwayat') muatRiwayat(); });
+
+const awal = location.hash.slice(1);
+bukaTab(['terkini', 'riwayat', 'tim'].includes(awal) ? awal : 'terkini');
+muatTim();
+muatTerkini();
+setInterval(renderStatus, 1000);
+setInterval(() => {                               // terkini tiap 5 dtk; riwayat tiap 30 dtk
+  if (tabAktif !== 'riwayat') muatTerkini();
+  else if (++tik % 6 === 0) muatRiwayat();
+}, REFRESH_MS);
+// ===== LATAR MENGIKUTI KURSOR =====
+const PENGARUH_KURSOR = 1;     // 0 = mati, 1 = normal, 2 = lebih kuat
+const KEHALUSAN = 0.08;        // 0.02 = licin dan lambat, 0.3 = cepat mengikuti
+(function () {
+  if (REDUCE) return;
+  const sorot = document.querySelector('.sorot');
+  const lapis = [['.blob.b1', .12], ['.blob.b2', -.16], ['.blob.b3', .22], ['.kisi', .03]]
+    .map(([sel, k]) => [document.querySelector(sel), k]);
+  let tx = innerWidth / 2, ty = innerHeight / 2, x = tx, y = ty;
+  addEventListener('pointermove', e => { tx = e.clientX; ty = e.clientY; }, { passive: true });
+  (function loop() {
+    x += (tx - x) * KEHALUSAN; y += (ty - y) * KEHALUSAN;
+    sorot.style.transform = `translate3d(${x}px,${y}px,0)`;
+    const dx = (x - innerWidth / 2) * PENGARUH_KURSOR, dy = (y - innerHeight / 2) * PENGARUH_KURSOR;
+    lapis.forEach(([el, k]) => { el.style.translate = `${dx * k}px ${dy * k}px`; });
+    requestAnimationFrame(loop);
+  })();
+})();
+</script>
 </body>
 </html>
